@@ -1,6 +1,7 @@
 import {
   PncDayDuty,
   IreneDayOverride,
+  IrenePracticeSlot,
   IreneWorkStatus,
   ChildActivity,
   FamilyEvent,
@@ -131,6 +132,11 @@ export function getIreneBusyIntervals(
   }
   // 'cp', 'rtt', 'libre', 'weekend' have no work busy intervals!
 
+  // Créneaux de pratique (Spa des Élèves), quel que soit le statut du jour
+  for (const slot of overrides.get(date)?.practice ?? []) {
+    intervals.push({ start: timeToMinutes(slot.startTime), end: timeToMinutes(slot.endTime) });
+  }
+
   // Personal events dedicated to or assigned to Irène
   const ireneEvents = events.filter((e) => {
     if (e.date !== date) return false;
@@ -146,6 +152,73 @@ export function getIreneBusyIntervals(
   }
 
   return intervals;
+}
+
+/**
+ * Créneaux de pratique d'Irène regroupés quand ils se suivent (moins de 30 min d'écart),
+ * pour un affichage compact : 18:20 - 19:20 et 19:40 - 20:40 → 18:20 - 20:40.
+ */
+export function groupIrenePractice(slots: IrenePracticeSlot[]): { startTime: string; endTime: string; labels: string[] }[] {
+  const groups: { startTime: string; endTime: string; labels: string[] }[] = [];
+  for (const slot of [...slots].sort((a, b) => a.startTime.localeCompare(b.startTime))) {
+    const last = groups[groups.length - 1];
+    if (last && timeToMinutes(slot.startTime) - timeToMinutes(last.endTime) <= 30) {
+      if (slot.endTime > last.endTime) last.endTime = slot.endTime;
+      last.labels.push(slot.label);
+    } else {
+      groups.push({ startTime: slot.startTime, endTime: slot.endTime, labels: [slot.label] });
+    }
+  }
+  return groups;
+}
+
+/**
+ * Chevauchements entre les créneaux de pratique d'Irène et ses autres activités du jour
+ * (formation ou stage, autres créneaux, événements qui la concernent).
+ * Renvoie un message par conflit ; liste vide s'il n'y en a pas.
+ */
+export function getIrenePracticeConflicts(
+  date: string,
+  overrides: Map<string, IreneDayOverride>,
+  events: FamilyEvent[]
+): string[] {
+  const override = overrides.get(date);
+  const practice = override?.practice ?? [];
+  if (!practice.length) return [];
+
+  const others: { label: string; interval: Interval }[] = [];
+  if (override?.status === 'formation' && override.startTime && override.endTime) {
+    others.push({
+      label: `${override.module || 'Formation'} (${override.startTime} - ${override.endTime})`,
+      interval: { start: timeToMinutes(override.startTime), end: timeToMinutes(override.endTime) },
+    });
+  }
+  for (const e of events) {
+    if (e.date !== date) continue;
+    const concernsIrene =
+      e.assignedTo === 'Irène' || e.assignedTo === 'Les deux' || (!e.assignedTo && (e.target === 'Irène' || e.target === 'toute la famille'));
+    if (!concernsIrene) continue;
+    others.push({
+      label: `${e.customTitle || e.category} (${e.startTime} - ${e.endTime})`,
+      interval: { start: timeToMinutes(e.startTime), end: timeToMinutes(e.endTime) },
+    });
+  }
+
+  const conflicts: string[] = [];
+  practice.forEach((slot, index) => {
+    const interval = { start: timeToMinutes(slot.startTime), end: timeToMinutes(slot.endTime) };
+    const name = `Pratique ${slot.label} (${slot.startTime} - ${slot.endTime})`;
+    for (const other of others) {
+      if (intervalsOverlap(interval, other.interval)) conflicts.push(`${name} en même temps que ${other.label}`);
+    }
+    practice.slice(index + 1).forEach((next) => {
+      const nextInterval = { start: timeToMinutes(next.startTime), end: timeToMinutes(next.endTime) };
+      if (intervalsOverlap(interval, nextInterval)) {
+        conflicts.push(`${name} en même temps que Pratique ${next.label} (${next.startTime} - ${next.endTime})`);
+      }
+    });
+  });
+  return conflicts;
 }
 
 /**

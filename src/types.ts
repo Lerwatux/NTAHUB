@@ -47,6 +47,14 @@ export interface IreneDayOverride {
   startTime?: string; // HH:mm
   endTime?: string; // HH:mm
   source?: 'pdf'; // jour venant du calendrier de formation importé
+  practice?: IrenePracticeSlot[]; // créneaux de pratique (Spa des Élèves), en plus de l'activité du jour
+}
+
+export interface IrenePracticeSlot {
+  startTime: string; // HH:mm
+  endTime: string; // HH:mm
+  label: string; // soin pratiqué, ex. "Thaï"
+  source?: 'spa'; // importé depuis le planning PDF du Spa des Élèves
 }
 
 export interface PncFlightLeg {

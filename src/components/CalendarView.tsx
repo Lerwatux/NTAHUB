@@ -32,7 +32,10 @@ import {
 import {
   getIreneStatusOnDate,
   checkChildActivityConflict,
+  getIrenePracticeConflicts,
+  groupIrenePractice,
 } from '../utils/availability';
+import { IrenePracticeBadge } from './IrenePractice';
 import { getZoneCHoliday } from '../utils/holidaysZoneC';
 import { useHorizontalSwipe } from '../utils/useHorizontalSwipe';
 
@@ -714,7 +717,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     ) : null;
                   const ireneWorking =
                     ireneStatus === 'bureau' || ireneStatus === 'tt' || ireneStatus === 'formation';
-                  const ireneIcon = ireneWorking ? <Laptop className="w-3 h-3" /> : null;
+                  const irenePractice = ireneOverrides.get(dateStr)?.practice ?? [];
+                  const ireneIcon = ireneWorking ? (
+                    <Laptop className="w-3 h-3" />
+                  ) : irenePractice.length ? (
+                    <Sparkles className="w-3 h-3" />
+                  ) : null;
                   const iconTone = isCurrentMonth
                     ? 'text-slate-800 dark:text-white'
                     : 'text-slate-500 dark:text-slate-500';
@@ -761,6 +769,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     );
                   }
 
+                  if (filterMode === 'irene' && !ireneWorking && irenePractice.length) {
+                    const groups = groupIrenePractice(irenePractice);
+                    return (
+                      <div className={`sm:hidden relative flex flex-col items-center gap-0.5 font-mono tabular-nums text-[9px] leading-tight ${iconTone}`}>
+                        {ireneIcon}
+                        <span>{groups[0].startTime}</span>
+                        <span>{groups[groups.length - 1].endTime}</span>
+                      </div>
+                    );
+                  }
+
                   if (filterMode === 'irene' && ireneWorking) {
                     const s = settings ?? DEFAULT_SETTINGS;
                     const override = ireneOverrides.get(dateStr);
@@ -798,6 +817,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       ❓
                     </span>
                   )}
+                  {(filterMode === 'all' || filterMode === 'irene') &&
+                    getIrenePracticeConflicts(dateStr, ireneOverrides, events).length > 0 && (
+                      <span
+                        className="w-4 h-4 rounded-full bg-white dark:bg-slate-900 text-[10px] leading-none flex items-center justify-center"
+                        title="Conflit d'horaires dans le planning d'Irène"
+                      >
+                        ⚠️
+                      </span>
+                    )}
                 </div>
 
                 {/* Main Content Area */}
@@ -886,6 +914,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           Bureau (7h30 - 18h30)
                         </div>
                       ) : null}
+                      <IrenePracticeBadge date={dateStr} ireneOverrides={ireneOverrides} events={events} className="mt-1" />
                     </div>
                   )}
 

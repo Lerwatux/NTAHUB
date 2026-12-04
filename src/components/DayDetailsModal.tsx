@@ -28,6 +28,7 @@ import {
 import { formatFrenchDateLong, shiftTime } from '../utils/timezone';
 import { checkChildActivityConflict } from '../utils/availability';
 import { getZoneCHoliday } from '../utils/holidaysZoneC';
+import { IrenePracticeDetails } from './IrenePractice';
 
 interface DayDetailsModalProps {
   isOpen: boolean;
@@ -43,9 +44,10 @@ interface DayDetailsModalProps {
   onOpenAddEventForDate: (date: string) => void;
   currentUser: UserProfile;
   allPncDuties: Map<string, PncDayDuty>;
-  allIreneOverrides: Map<string, any>;
+  allIreneOverrides: Map<string, IreneDayOverride>;
   allEvents: FamilyEvent[];
   settings?: AppSettings;
+  onRemovePracticeSlot?: (index: number) => void;
 }
 
 export const DayDetailsModal: React.FC<DayDetailsModalProps> = ({
@@ -64,6 +66,7 @@ export const DayDetailsModal: React.FC<DayDetailsModalProps> = ({
   allIreneOverrides,
   allEvents,
   settings,
+  onRemovePracticeSlot,
 }) => {
   // Fermeture via la touche Échap
   useEffect(() => {
@@ -398,6 +401,13 @@ export const DayDetailsModal: React.FC<DayDetailsModalProps> = ({
                 </p>
               </div>
             )}
+
+            <IrenePracticeDetails
+              date={date}
+              ireneOverrides={allIreneOverrides}
+              events={allEvents}
+              onRemoveSlot={onRemovePracticeSlot}
+            />
 
             <button
               type="button"

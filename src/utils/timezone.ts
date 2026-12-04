@@ -155,6 +155,14 @@ export function formatFrenchDateLong(dateStr: string): string {
   }).format(d);
 }
 
+/** Format court, ex. « mar. 5 janv. » */
+export function formatDayLabel(dateStr: string): string {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  return new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).format(
+    new Date(year, month - 1, day)
+  );
+}
+
 export function getDayOfWeekIndex(dateStr: string): number {
   const [year, month, day] = dateStr.split('-').map(Number);
   const d = new Date(year, month - 1, day);

@@ -26,6 +26,7 @@ interface SettingsModalProps {
   onTriggerTestReminder?: (minutes: ReminderOption) => void;
   onOpenExportIcs?: () => void;
   onOpenFormationImport?: () => void;
+  onOpenSpaImport?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -36,6 +37,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onTriggerTestReminder,
   onOpenExportIcs,
   onOpenFormationImport,
+  onOpenSpaImport,
 }) => {
   const [localSettings, setLocalSettings] = useState<AppSettings>({ ...settings });
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -672,16 +674,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Importe le PDF de l'école pour remplir les jours de cours et de stage.
+                Importe le PDF de l'école pour remplir les jours de cours et de stage, ou le planning
+                du Spa des Élèves pour ajouter les créneaux de pratique.
               </p>
-              <button
-                type="button"
-                onClick={onOpenFormationImport}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-pink-700 dark:text-pink-300 bg-pink-50 dark:bg-pink-950/50 border border-pink-200 dark:border-pink-900 rounded-lg"
-              >
-                <FileUp className="w-3.5 h-3.5" />
-                <span>Importer le PDF</span>
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={onOpenFormationImport}
+                  className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-pink-700 dark:text-pink-300 bg-pink-50 dark:bg-pink-950/50 border border-pink-200 dark:border-pink-900 rounded-lg"
+                >
+                  <FileUp className="w-3.5 h-3.5" />
+                  <span>Calendrier de formation</span>
+                </button>
+                {onOpenSpaImport && (
+                  <button
+                    type="button"
+                    onClick={onOpenSpaImport}
+                    className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-900 rounded-lg"
+                  >
+                    <FileUp className="w-3.5 h-3.5" />
+                    <span>Planning du Spa (pratique)</span>
+                  </button>
+                )}
+              </div>
             </section>
           )}
 

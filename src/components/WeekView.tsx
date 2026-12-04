@@ -41,7 +41,9 @@ import {
   checkChildActivityConflict,
   isClementAvailable,
   isIreneAvailable,
+  getIrenePracticeConflicts,
 } from '../utils/availability';
+import { IrenePracticeBadge } from './IrenePractice';
 import { getZoneCHoliday } from '../utils/holidaysZoneC';
 import {
   WeekViewTooltip,
@@ -743,6 +745,7 @@ export const WeekView: React.FC<WeekViewProps> = ({
                             🌿 Libre
                           </div>
                         )}
+                        <IrenePracticeBadge date={dateStr} ireneOverrides={ireneOverrides} events={events} className="mt-1.5" />
                       </div>
                     </div>
                   )}
@@ -1051,6 +1054,15 @@ export const WeekView: React.FC<WeekViewProps> = ({
                           hour >= 9 &&
                           hour < 17;
 
+                        // Créneaux de pratique d'Irène commençant dans cette heure
+                        const practiceStarting = (ireneOverrides.get(dStr)?.practice ?? []).filter((slot) => {
+                          const start = timeToMinutes(slot.startTime);
+                          return start >= hourStartMinutes && start < hourEndMinutes;
+                        });
+                        const practiceConflict =
+                          practiceStarting.length > 0 &&
+                          getIrenePracticeConflicts(dStr, ireneOverrides, events).length > 0;
+
                         // Child activities active in this hour
                         const matchingActs = dayActivities.filter((act) => {
                           const s = timeToMinutes(act.startTime);
@@ -1163,6 +1175,20 @@ export const WeekView: React.FC<WeekViewProps> = ({
                                   : '💻 TT Irène'}
                               </div>
                             )}
+
+                            {/* Pratique d'Irène (Spa des Élèves) */}
+                            {practiceStarting.map((slot) => (
+                              <div
+                                key={`practice-${slot.startTime}`}
+                                className={`px-1.5 py-0.5 rounded text-[9px] font-medium ${
+                                  practiceConflict
+                                    ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-900 dark:text-rose-200'
+                                    : 'bg-teal-100 dark:bg-teal-950/70 text-teal-900 dark:text-teal-200'
+                                }`}
+                              >
+                                {practiceConflict ? '⚠️' : '💆'} {slot.label} {slot.startTime}-{slot.endTime}
+                              </div>
+                            ))}
 
                             {/* Child Activities */}
                             {matchingActs.map((act) => {

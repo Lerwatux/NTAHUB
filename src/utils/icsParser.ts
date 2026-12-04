@@ -123,9 +123,19 @@ function classifyDayActivity(ev: RawIcsEvent): DayActivity | null {
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase();
 
+  const description = ev.description
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase();
+
   if (
     summary.includes('CS_CSS') ||
-    ev.description.toUpperCase().includes('CS_CSS') ||
+    description.includes('CS_CSS') ||
+    // « Cours au sol dispensé par INS » : activité au sol, même si le titre ressemble à un vol.
+    // Phrase entière seulement : "FCT : INS" figure aussi dans la description des vols.
+    description.includes('COURS AU SOL') ||
+    /\bDISPENSE PAR\b/.test(summary) ||
+    /\bDISPENSE PAR\b/.test(description) ||
     summary.includes('COURS AU SOL') ||
     summary.includes('SOL') ||
     summary.includes('INSTRUCTION') ||
@@ -212,7 +222,11 @@ export function processPncEvents(
       dutyMap.set(dateKey, {
         date: dateKey,
         type: 'cours_au_sol',
-        title: /instructeur/i.test(groundEvent.summary) ? 'Stand instructeur' : 'Cours au sol (CS_CSS)',
+        title: /instructeur/i.test(groundEvent.summary)
+          ? 'Stand instructeur'
+          : /CS_CSS/i.test(`${groundEvent.summary} ${groundEvent.description}`)
+            ? 'Cours au sol (CS_CSS)'
+            : 'Cours au sol',
         legs: [],
         briefingTime: hasRealHours ? startTime : undefined, // Rule: briefing rule does NOT apply, starts at indicated time
         freeTimeAtHome: hasRealHours ? calculateHomeTime(endD, groundTravelMins) : undefined,

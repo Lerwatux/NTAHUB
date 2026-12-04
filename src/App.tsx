@@ -51,6 +51,8 @@ import { QuickNotesDrawer } from './components/QuickNotesDrawer';
 import { ExportIcsModal } from './components/ExportIcsModal';
 import { EditDaysModal, ClementDayChange, IreneDayChange } from './components/EditDaysModal';
 import { FormationImportModal } from './components/FormationImportModal';
+import { SpaImportModal } from './components/SpaImportModal';
+import { SpaPlanning, mergeSpaPlanning } from './utils/spaPdf';
 import {
   FormationPlanning,
   FORMATION_COMMUTE_MINUTES,
@@ -58,12 +60,13 @@ import {
   FORMATION_START,
 } from './utils/formationPdf';
 import { StickyNote } from 'lucide-react';
-import { getIreneStatusOnDate } from './utils/availability';
+import { getIreneStatusOnDate, getIrenePracticeConflicts } from './utils/availability';
 import {
   getDayOfWeekIndex,
   formatParisDate,
   formatParisTime,
   shiftTime,
+  formatDayLabel,
   timeToMinutes,
 } from './utils/timezone';
 
@@ -101,6 +104,7 @@ export default function App({ account = null }: AppProps) {
   const [isQuickNotesOpen, setIsQuickNotesOpen] = useState(false);
   const [isExportIcsOpen, setIsExportIcsOpen] = useState(false);
   const [isFormationImportOpen, setIsFormationImportOpen] = useState(false);
+  const [isSpaImportOpen, setIsSpaImportOpen] = useState(false);
   const [editDays, setEditDays] = useState<{ dates: string[]; person: UserProfile }>({
     dates: [],
     person: 'Clément',
@@ -429,9 +433,13 @@ export default function App({ account = null }: AppProps) {
     for (const date of dates) {
       updated.set(
         date,
-        change === 'libre'
-          ? { date, status: 'libre' }
-          : { date, status: 'formation', module: label, startTime, endTime }
+        {
+          ...(change === 'libre'
+            ? { date, status: 'libre' as const }
+            : { date, status: 'formation' as const, module: label, startTime, endTime }),
+          // Les créneaux de pratique du Spa restent : ils s'ajoutent à la journée
+          practice: ireneOverrides.get(date)?.practice,
+        }
       );
     }
     setIreneOverrides(updated);
@@ -449,11 +457,15 @@ export default function App({ account = null }: AppProps) {
   const handleImportFormation = (planning: FormationPlanning) => {
     const updated = new Map(ireneOverrides);
     updated.forEach((override, date) => {
-      if (override.source === 'pdf') updated.delete(date);
+      if (override.source !== 'pdf') return;
+      // On garde les créneaux de pratique du Spa de ce jour-là
+      if (override.practice?.length) updated.set(date, { date, status: 'libre', practice: override.practice });
+      else updated.delete(date);
     });
     for (const day of planning.days) {
       if (updated.get(day.date)?.status === 'formation') continue;
       updated.set(day.date, {
+        practice: updated.get(day.date)?.practice,
         date: day.date,
         status: 'formation',
         module: day.module,
@@ -471,6 +483,64 @@ export default function App({ account = null }: AppProps) {
       ireneCommuteGoMinutes: FORMATION_COMMUTE_MINUTES,
       ireneCommuteReturnMinutes: FORMATION_COMMUTE_MINUTES,
     });
+  };
+
+  // Importer le planning du Spa des Élèves : les créneaux s'ajoutent aux journées d'Irène
+  const handleImportSpa = (planning: SpaPlanning) => {
+    const updated = mergeSpaPlanning(ireneOverrides, planning);
+    setIreneOverrides(updated);
+    saveIreneOverrides(updated);
+
+    const dates = [...new Set(planning.slots.map((s) => s.date))];
+    const conflicts = dates.flatMap((date) =>
+      getIrenePracticeConflicts(date, updated, events).map((message) => `${formatDayLabel(date)} : ${message}`)
+    );
+    const timestamp = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date());
+    const newNotifs: AppNotification[] = [];
+
+    if (conflicts.length) {
+      // Alerte pour les deux parents
+      (['Irène', 'Clément'] as UserProfile[]).forEach((recipient) =>
+        newNotifs.push({
+          id: `notif-spa-conflict-${recipient}-${Date.now()}`,
+          sender: currentUser,
+          recipient,
+          title: `⚠️ Conflit d'horaires dans le planning d'Irène (${conflicts.length})`,
+          message: conflicts.join(' · '),
+          timestamp,
+          isRead: false,
+          relatedDate: dates[0],
+        })
+      );
+    } else if (currentUser === 'Irène') {
+      newNotifs.push({
+        id: `notif-spa-${Date.now()}`,
+        sender: 'Irène',
+        recipient: 'Clément',
+        title: 'Planning du Spa ajouté',
+        message: `Irène a ajouté ${planning.slots.length} créneaux de pratique ${describeDays(dates)}.`,
+        timestamp,
+        isRead: false,
+        relatedDate: dates[0],
+      });
+    }
+
+    if (newNotifs.length) {
+      const updatedNotifs = [...newNotifs, ...notifications];
+      setNotifications(updatedNotifs);
+      saveNotifications(updatedNotifs);
+    }
+  };
+
+  // Retirer un créneau de pratique d'un jour
+  const handleRemovePracticeSlot = (date: string, index: number) => {
+    const override = ireneOverrides.get(date);
+    if (!override?.practice) return;
+    const practice = override.practice.filter((_, i) => i !== index);
+    const updated = new Map(ireneOverrides);
+    updated.set(date, { ...override, practice: practice.length ? practice : undefined });
+    setIreneOverrides(updated);
+    saveIreneOverrides(updated);
   };
 
   // Save / Update Child Activity
@@ -772,6 +842,7 @@ export default function App({ account = null }: AppProps) {
           allIreneOverrides={ireneOverrides}
           allEvents={events}
           settings={settings}
+          onRemovePracticeSlot={(index) => handleRemovePracticeSlot(selectedDate, index)}
         />
       )}
 
@@ -813,6 +884,10 @@ export default function App({ account = null }: AppProps) {
           setIsSettingsOpen(false);
           setIsFormationImportOpen(true);
         }}
+        onOpenSpaImport={() => {
+          setIsSettingsOpen(false);
+          setIsSpaImportOpen(true);
+        }}
       />
 
       {/* Calendrier de formation d'Irène (PDF) */}
@@ -820,6 +895,15 @@ export default function App({ account = null }: AppProps) {
         isOpen={isFormationImportOpen}
         onClose={() => setIsFormationImportOpen(false)}
         onImport={handleImportFormation}
+      />
+
+      {/* Planning de pratique d'Irène (Spa des Élèves, PDF) */}
+      <SpaImportModal
+        isOpen={isSpaImportOpen}
+        onClose={() => setIsSpaImportOpen(false)}
+        ireneOverrides={ireneOverrides}
+        events={events}
+        onImport={handleImportSpa}
       />
 
       {/* Export .ics (ouvert depuis les réglages) */}
