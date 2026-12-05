@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Sparkles, Trash2 } from 'lucide-react';
+import { AlertTriangle, Hand, Trash2 } from 'lucide-react';
 import { FamilyEvent, IreneDayOverride } from '../types';
 import { getIrenePracticeConflicts, groupIrenePractice } from '../utils/availability';
 
@@ -32,7 +32,7 @@ export const IrenePracticeBadge: React.FC<PracticeProps & { className?: string }
     >
       {groupIrenePractice(practice).map((group) => (
         <span key={group.startTime} className="flex items-start gap-1 min-w-0">
-          {hasConflict ? <AlertTriangle className="w-3 h-3 shrink-0" /> : <Sparkles className="w-3 h-3 shrink-0" />}
+          {hasConflict ? <AlertTriangle className="w-3 h-3 shrink-0" /> : <Hand className="w-3 h-3 shrink-0" />}
           <span className="font-mono tabular-nums">
             {group.startTime}-<wbr />
             {group.endTime}
@@ -57,7 +57,7 @@ export const IrenePracticeDetails: React.FC<PracticeProps & { onRemoveSlot?: (in
   return (
     <div className="p-3 mb-2 bg-white dark:bg-slate-900 rounded-lg border border-teal-300 dark:border-teal-700 text-xs space-y-2">
       <p className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white">
-        <Sparkles className="w-4 h-4 shrink-0 text-teal-600" />
+        <Hand className="w-4 h-4 shrink-0 text-teal-600" />
         Pratique au Spa des Élèves
       </p>
       <ul className="space-y-1">

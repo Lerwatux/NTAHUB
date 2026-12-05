@@ -1186,7 +1186,7 @@ export const WeekView: React.FC<WeekViewProps> = ({
                                     : 'bg-teal-100 dark:bg-teal-950/70 text-teal-900 dark:text-teal-200'
                                 }`}
                               >
-                                {practiceConflict ? '⚠️' : '💆'} {slot.label} {slot.startTime}-{slot.endTime}
+                                {practiceConflict ? '⚠️' : '👐'} {slot.label} {slot.startTime}-{slot.endTime}
                               </div>
                             ))}
 

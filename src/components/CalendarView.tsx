@@ -12,6 +12,7 @@ import {
   Laptop,
   ChevronDown,
   TreePalm,
+  Hand,
 } from 'lucide-react';
 import {
   PncDayDuty,
@@ -718,11 +719,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   const ireneWorking =
                     ireneStatus === 'bureau' || ireneStatus === 'tt' || ireneStatus === 'formation';
                   const irenePractice = ireneOverrides.get(dateStr)?.practice ?? [];
-                  const ireneIcon = ireneWorking ? (
-                    <Laptop className="w-3 h-3" />
-                  ) : irenePractice.length ? (
-                    <Sparkles className="w-3 h-3" />
-                  ) : null;
+                  const ireneWorkIcon = ireneWorking ? <Laptop className="w-3 h-3" /> : null;
+                  const irenePracticeIcon = irenePractice.length ? <Hand className="w-3 h-3" /> : null;
+                  const ireneIcon =
+                    ireneWorkIcon || irenePracticeIcon ? (
+                      <span className="flex gap-0.5">
+                        {ireneWorkIcon}
+                        {irenePracticeIcon}
+                      </span>
+                    ) : null;
                   const iconTone = isCurrentMonth
                     ? 'text-slate-800 dark:text-white'
                     : 'text-slate-500 dark:text-slate-500';
@@ -769,27 +774,33 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     );
                   }
 
-                  if (filterMode === 'irene' && !ireneWorking && irenePractice.length) {
-                    const groups = groupIrenePractice(irenePractice);
-                    return (
-                      <div className={`sm:hidden relative flex flex-col items-center gap-0.5 font-mono tabular-nums text-[9px] leading-tight ${iconTone}`}>
-                        {ireneIcon}
-                        <span>{groups[0].startTime}</span>
-                        <span>{groups[groups.length - 1].endTime}</span>
-                      </div>
-                    );
-                  }
-
-                  if (filterMode === 'irene' && ireneWorking) {
+                  if (filterMode === 'irene' && (ireneWorking || irenePractice.length)) {
+                    // Toutes les activités du jour : formation (ou travail) et pratique au Spa
                     const s = settings ?? DEFAULT_SETTINGS;
                     const override = ireneOverrides.get(dateStr);
-                    const start = override?.startTime || (ireneStatus === 'tt' ? s.ireneTtWorkStart : s.ireneWorkStart);
-                    const end = override?.endTime || (ireneStatus === 'tt' ? s.ireneTtWorkEnd : s.ireneWorkEnd);
+                    const activities: { key: string; icon: React.ReactNode; start: string; end: string }[] = [];
+                    if (ireneWorking) {
+                      activities.push({
+                        key: 'work',
+                        icon: ireneWorkIcon,
+                        start: override?.startTime || (ireneStatus === 'tt' ? s.ireneTtWorkStart : s.ireneWorkStart),
+                        end: override?.endTime || (ireneStatus === 'tt' ? s.ireneTtWorkEnd : s.ireneWorkEnd),
+                      });
+                    }
+                    for (const group of groupIrenePractice(irenePractice)) {
+                      activities.push({ key: group.startTime, icon: irenePracticeIcon, start: group.startTime, end: group.endTime });
+                    }
                     return (
-                      <div className={`sm:hidden relative flex flex-col items-center gap-0.5 font-mono tabular-nums text-[9px] leading-tight ${iconTone}`}>
-                        {ireneIcon}
-                        <span>{start}</span>
-                        <span>{end}</span>
+                      <div className={`sm:hidden relative flex flex-col items-center gap-1 font-mono tabular-nums text-[9px] leading-tight ${iconTone}`}>
+                        {activities.map((activity) => (
+                          <div key={activity.key} className="flex items-center gap-0.5">
+                            <span className="shrink-0">{activity.icon}</span>
+                            <span className="flex flex-col">
+                              <span>{activity.start}</span>
+                              <span>{activity.end}</span>
+                            </span>
+                          </div>
+                        ))}
                       </div>
                     );
                   }
